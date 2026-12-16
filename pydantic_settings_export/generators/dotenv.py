@@ -126,7 +126,7 @@ class DotEnvGenerator(AbstractEnvGenerator[DotEnvSettings]):
 
         # Add examples as comments if available and enabled
         if field.has_examples() and self.generator_config.add_examples:
-            field_string += "  # " + ", ".join(value_repr(e) for e in field.examples)
+            field_string = f"# e.g. {', '.join(value_repr(e) for e in field.examples)}\n{field_string}"
         return field_string
 
     def generate_single(self, settings_info: SettingsInfoModel, level: int = 1) -> str:
