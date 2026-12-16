@@ -97,9 +97,12 @@ def test_dotenv_with_examples() -> None:
 
     generator = DotEnvGenerator(generator_config=DotEnvSettings(add_examples=True, split_by_group=False))
     result = generator.generate(SettingsInfoModel.from_settings_model(Settings))
-
     # Examples should be in comments
-    assert result == '# FIELD="default"  # "ex1", "ex2"\n'
+    example, field = result.splitlines()
+    asserts : list[str] = ['# e.g. "ex1", "ex2"', '# FIELD="default"']
+    assert example == asserts[0]
+    assert field == asserts[1]
+    assert result == "\n".join(asserts) + "\n"
 
 
 def test_dotenv_non_ascii_default() -> None:
