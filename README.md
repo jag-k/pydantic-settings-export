@@ -227,17 +227,19 @@ paths = [".env.example"]
 mode = "all"
 split_by_group = true
 add_examples = true
+examples_position = "inline"
 to_upper_case = true
 ```
 
 Useful options:
 
-| Field            | Default | Purpose                                                                 |
-|------------------|---------|-------------------------------------------------------------------------|
-| `mode`           | `"all"` | Use `"all"`, `"only-optional"`, or `"only-required"`.                   |
-| `split_by_group` | `true`  | Add section headers for settings classes.                               |
-| `add_examples`   | `true`  | Append examples from `Field(examples=...)` as comments.                 |
-| `to_upper_case`  | `true`  | Uppercase env names unless the settings model is `case_sensitive=True`. |
+| Field               | Default    | Purpose                                                                                                                                                         |
+|---------------------|------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `mode`              | `"all"`    | Use `"all"`, `"only-optional"`, or `"only-required"`.                                                                                                           |
+| `split_by_group`    | `true`     | Add section headers for settings classes.                                                                                                                       |
+| `add_examples`      | `true`     | Add examples from `Field(examples=...)` as comments.                                                                                                            |
+| `examples_position` | `"inline"` | `"inline"` (trailing comment), `"above"`, or `"below"` (own comment line). Required fields get `"above"` with `"inline"`: `FIELD=  # ...` would be read as the value. |
+| `to_upper_case`     | `true`     | Uppercase env names unless the settings model is `case_sensitive=True`.                                                                                         |
 
 ### TOML
 

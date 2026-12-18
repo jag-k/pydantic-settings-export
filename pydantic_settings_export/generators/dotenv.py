@@ -31,6 +31,15 @@ DOTENV_MODE_MAP: dict[DotEnvMode, tuple[bool, bool]] = {
 }
 DOTENV_MODE_MAP_DEFAULT = DOTENV_MODE_MAP["all"]
 
+# Where to put the examples of a field.
+# Options:
+#     - "inline": A trailing comment on the field line (`FIELD=value  # "ex1"`).
+#       Required fields have no value, so their examples go above instead:
+#       python-dotenv would read `FIELD=  # "ex1"` as the value `# "ex1"`.
+#     - "above": A separate comment line above the field.
+#     - "below": A separate comment line below the field.
+DotEnvExamplesPosition = Literal["inline", "above", "below"]
+
 
 class DotEnvSettings(BaseEnvGeneratorSettings):
     """Settings for the .env file."""
@@ -58,6 +67,15 @@ class DotEnvSettings(BaseEnvGeneratorSettings):
 
     split_by_group: bool = Field(True, description="Whether to split the environment variables by group (headers).")
     add_examples: bool = Field(True, description="Whether to add examples to the environment variables.")
+    examples_position: DotEnvExamplesPosition = Field(
+        "inline",
+        description=(
+            "Where to put the examples: a trailing comment on the field line (`inline`), "
+            "or a separate comment line `above` or `below` the field. "
+            "With `inline`, examples of required fields go above, "
+            "because `FIELD=  # ...` would be read as the value."
+        ),
+    )
     mode: DotEnvMode = Field(
         "all",
         description="The mode to export for the environment variables. For more information, see the README.",
@@ -87,6 +105,24 @@ class DotEnvGenerator(AbstractEnvGenerator[DotEnvSettings]):
 
     name = "dotenv"
     config = DotEnvSettings
+
+    def _add_examples(self, field_string: str, field: FieldInfoModel) -> str:
+        """Add the examples of a field as a comment, placed by ``examples_position``.
+
+        :param field_string: The field line, e.g. ``FIELD=`` or ``# FIELD="default"``.
+        :param field: The field info model.
+        :return: The field line with the examples comment.
+        """
+        examples = ", ".join(value_repr(e) for e in field.examples)
+        position = self.generator_config.examples_position
+        if position == "inline" and field.is_required:
+            position = "above"
+
+        if position == "above":
+            return f"# e.g. {examples}\n{field_string}"
+        if position == "below":
+            return f"{field_string}\n# e.g. {examples}"
+        return f"{field_string}  # {examples}"
 
     def _process_field(
         self,
@@ -126,7 +162,7 @@ class DotEnvGenerator(AbstractEnvGenerator[DotEnvSettings]):
 
         # Add examples as comments if available and enabled
         if field.has_examples() and self.generator_config.add_examples:
-            field_string += "  # " + ", ".join(value_repr(e) for e in field.examples)
+            field_string = self._add_examples(field_string, field)
         return field_string
 
     def generate_single(self, settings_info: SettingsInfoModel, level: int = 1) -> str:
