@@ -32,6 +32,29 @@ TOML_MODE_MAP: dict[TomlMode, tuple[bool, bool]] = {
 TOML_MODE_MAP_DEFAULT = TOML_MODE_MAP["all"]
 
 
+def _inline_toml_value(value: Any) -> Any:
+    """Convert dicts (also nested in lists) to inline tables, so a value always takes one line.
+
+    A plain dict would become a ``[table]`` (and a list of dicts an ``[[array of tables]]``): tomlkit moves
+    tables below the plain keys, away from the field's comments, and a commented-out default would only comment
+    the table header.
+
+    :param value: The default value of a field.
+    :return: The value with every dict replaced by an inline table.
+    """
+    if isinstance(value, dict):
+        inline = tomlkit.inline_table()
+        for k, v in value.items():
+            inline[k] = _inline_toml_value(v)
+        return inline
+    if isinstance(value, (list, tuple)):
+        array = tomlkit.array()
+        for v in value:
+            array.append(_inline_toml_value(v))
+        return array
+    return value
+
+
 class TomlSettings(BaseGeneratorSettings):
     """Settings for the TOML file generator."""
 
@@ -260,7 +283,7 @@ class TomlGenerator(AbstractGenerator[TomlSettings]):
             container.add(comment(line))
 
         if not self._should_comment_field(field):
-            value = field.default
+            value = _inline_toml_value(field.default)
             if prefix:
                 key_parts = full_key.split(".")
                 toml_key = key(key_parts)
@@ -272,7 +295,7 @@ class TomlGenerator(AbstractGenerator[TomlSettings]):
             container.add(comment(f"{full_key} ="))
 
         else:
-            value = field.default
+            value = _inline_toml_value(field.default)
             value_str = tomlkit.dumps({field_key: value}).strip()
             if prefix:
                 value_str = value_str.replace(f"{field_key} =", f"{full_key} =", 1)
