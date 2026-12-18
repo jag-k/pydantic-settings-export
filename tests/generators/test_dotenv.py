@@ -1,3 +1,6 @@
+import io
+
+from dotenv import dotenv_values
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -97,12 +100,22 @@ def test_dotenv_with_examples() -> None:
 
     generator = DotEnvGenerator(generator_config=DotEnvSettings(add_examples=True, split_by_group=False))
     result = generator.generate(SettingsInfoModel.from_settings_model(Settings))
-    # Examples should be in comments
-    example, field = result.splitlines()
-    asserts : list[str] = ['# e.g. "ex1", "ex2"', '# FIELD="default"']
-    assert example == asserts[0]
-    assert field == asserts[1]
-    assert result == "\n".join(asserts) + "\n"
+
+    # Examples go on their own comment line above the field
+    assert result == '# e.g. "ex1", "ex2"\n# FIELD="default"\n'
+
+
+def test_dotenv_examples_not_parsed_as_value() -> None:
+    """Test examples of a required field are not read back as its value (#76)."""
+
+    class Settings(BaseSettings):
+        field: str = Field(examples=["ex1", "ex2"])
+
+    generator = DotEnvGenerator(generator_config=DotEnvSettings(add_examples=True, split_by_group=False))
+    result = generator.generate(SettingsInfoModel.from_settings_model(Settings))
+
+    assert result == '# e.g. "ex1", "ex2"\nFIELD=\n'
+    assert dotenv_values(stream=io.StringIO(result)) == {"FIELD": ""}
 
 
 def test_dotenv_non_ascii_default() -> None:

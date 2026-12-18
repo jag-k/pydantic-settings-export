@@ -236,7 +236,7 @@ Useful options:
 |------------------|---------|-------------------------------------------------------------------------|
 | `mode`           | `"all"` | Use `"all"`, `"only-optional"`, or `"only-required"`.                   |
 | `split_by_group` | `true`  | Add section headers for settings classes.                               |
-| `add_examples`   | `true`  | Append examples from `Field(examples=...)` as comments.                 |
+| `add_examples`   | `true`  | Add examples from `Field(examples=...)` as a comment above the field.   |
 | `to_upper_case`  | `true`  | Uppercase env names unless the settings model is `case_sensitive=True`. |
 
 ### TOML
