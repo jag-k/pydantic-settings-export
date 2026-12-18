@@ -1,11 +1,12 @@
 import io
 
+import pytest
 from dotenv import dotenv_values
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from pydantic_settings_export import DotEnvGenerator, SettingsInfoModel
-from pydantic_settings_export.generators.dotenv import DotEnvSettings
+from pydantic_settings_export.generators.dotenv import DotEnvExamplesPosition, DotEnvSettings
 
 
 def test_dotenv_simple(simple_settings: type[BaseSettings]) -> None:
@@ -93,7 +94,7 @@ def test_dotenv_split_by_group_false(nested_settings: type[BaseSettings]) -> Non
 
 
 def test_dotenv_with_examples() -> None:
-    """Test examples are added as comments."""
+    """Test examples are added as a trailing comment by default."""
 
     class Settings(BaseSettings):
         field: str = Field(default="default", examples=["ex1", "ex2"])
@@ -101,20 +102,47 @@ def test_dotenv_with_examples() -> None:
     generator = DotEnvGenerator(generator_config=DotEnvSettings(add_examples=True, split_by_group=False))
     result = generator.generate(SettingsInfoModel.from_settings_model(Settings))
 
-    # Examples go on their own comment line above the field
-    assert result == '# e.g. "ex1", "ex2"\n# FIELD="default"\n'
+    assert result == '# FIELD="default"  # "ex1", "ex2"\n'
 
 
-def test_dotenv_examples_not_parsed_as_value() -> None:
-    """Test examples of a required field are not read back as its value (#76)."""
+@pytest.mark.parametrize(
+    ("position", "expected"),
+    [
+        ("inline", '# FIELD="default"  # "ex1", "ex2"\n'),
+        ("above", '# e.g. "ex1", "ex2"\n# FIELD="default"\n'),
+        ("below", '# FIELD="default"\n# e.g. "ex1", "ex2"\n'),
+    ],
+)
+def test_dotenv_examples_position(position: DotEnvExamplesPosition, expected: str) -> None:
+    """Test examples_position places the examples of an optional field."""
+
+    class Settings(BaseSettings):
+        field: str = Field(default="default", examples=["ex1", "ex2"])
+
+    generator = DotEnvGenerator(generator_config=DotEnvSettings(examples_position=position, split_by_group=False))
+    result = generator.generate(SettingsInfoModel.from_settings_model(Settings))
+
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    ("position", "expected"),
+    [
+        ("inline", '# e.g. "ex1", "ex2"\nFIELD=\n'),
+        ("above", '# e.g. "ex1", "ex2"\nFIELD=\n'),
+        ("below", 'FIELD=\n# e.g. "ex1", "ex2"\n'),
+    ],
+)
+def test_dotenv_required_examples_not_parsed_as_value(position: DotEnvExamplesPosition, expected: str) -> None:
+    """Test examples of a required field are never read back as its value (#76)."""
 
     class Settings(BaseSettings):
         field: str = Field(examples=["ex1", "ex2"])
 
-    generator = DotEnvGenerator(generator_config=DotEnvSettings(add_examples=True, split_by_group=False))
+    generator = DotEnvGenerator(generator_config=DotEnvSettings(examples_position=position, split_by_group=False))
     result = generator.generate(SettingsInfoModel.from_settings_model(Settings))
 
-    assert result == '# e.g. "ex1", "ex2"\nFIELD=\n'
+    assert result == expected
     assert dotenv_values(stream=io.StringIO(result)) == {"FIELD": ""}
 
 
