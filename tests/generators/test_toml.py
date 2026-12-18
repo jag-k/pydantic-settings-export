@@ -3,7 +3,8 @@
 from pathlib import Path
 
 import pytest
-from pydantic import Field
+import tomlkit
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 
 from pydantic_settings_export import SettingsInfoModel, TomlGenerator, TomlSettings
@@ -129,6 +130,61 @@ def test_toml_generator_with_none_and_comment_defaults_false() -> None:
 regular = "value"
 """
     assert result == expected
+
+
+class DictDefaultsSettings(BaseSettings):
+    empty: dict[str, str] = {}
+    mapping: dict[str, int] = {"a": 1}
+    tables: list[dict[str, int]] = [{"a": 1}]
+    after: str = ""
+
+
+@pytest.mark.parametrize(
+    ("comment_defaults", "prefix"),
+    [(False, ""), (True, "# ")],
+)
+def test_toml_generator_dict_defaults_stay_inline(comment_defaults: bool, prefix: str) -> None:
+    """Test dict defaults are inline tables that stay under their comments (#77)."""
+    generator = TomlGenerator(generator_config=TomlSettings(comment_defaults=comment_defaults, show_default=False))
+    result = generator.generate(SettingsInfoModel.from_settings_model(DictDefaultsSettings))
+
+    expected = f"""\
+# DictDefaultsSettings
+
+# empty: object
+{prefix}empty = {{}}
+
+# mapping: object
+{prefix}mapping = {{a = 1}}
+
+# tables: array
+{prefix}tables = [{{a = 1}}]
+
+# after: string
+{prefix}after = ""
+"""
+    assert result == expected
+    if not comment_defaults:
+        assert tomlkit.loads(result) == DictDefaultsSettings().model_dump()
+
+
+def test_toml_generator_dict_defaults_with_dotted_keys() -> None:
+    """Test dict defaults of child settings stay inline with dotted keys."""
+
+    class Child(BaseModel):
+        mapping: dict[str, int] = {"a": 1}
+        after: str = ""
+
+    class Settings(BaseSettings):
+        child: Child = Child()
+
+    generator = TomlGenerator(
+        generator_config=TomlSettings(comment_defaults=False, section_depth=0, show_default=False, show_types=False)
+    )
+    result = generator.generate(SettingsInfoModel.from_settings_model(Settings))
+
+    assert tomlkit.loads(result) == Settings().model_dump()
+    assert 'child.mapping = {a = 1}\n\nchild.after = ""\n' in result
 
 
 def test_toml_generator_with_long_descriptions() -> None:
